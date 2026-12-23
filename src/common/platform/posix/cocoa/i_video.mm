@@ -1042,3 +1042,13 @@ void I_PolyPresentDeinit()
 	glBindTexture(GL_TEXTURE_2D, 0);
 	glDeleteTextures(1, &polyTexture);
 }
+
+void I_FocusWindow()
+{
+	NSWindow* const window = CocoaVideo::GetWindow();
+	if (window != nil)
+	{
+		[NSApp activateIgnoringOtherApps:YES];
+		[window makeKeyAndOrderFront:nil];
+	}
+}

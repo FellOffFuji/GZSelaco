@@ -224,6 +224,12 @@ FString M_GetSavegamesPath()
 	return path;
 }
 
+int M_GetSavegamesPaths(TArray<FString>& outputAr)
+{
+	outputAr.Push(M_GetSavegamesPath());
+	return 1;
+}
+
 //===========================================================================
 //
 // M_GetDocumentsPath												macOS

@@ -529,7 +529,7 @@ bool StatDatabase::readRPC(void* data, size_t size) {
 
 
 
-#ifdef __linux__
+#if defined(__linux__) || defined(__APPLE__)
 
 #include <unistd.h>
 #include <fcntl.h>
@@ -570,7 +570,15 @@ bool StatDatabase::checkConnection() {
 
 bool StatDatabase::connectRPC() {
     if(sock < 0) {
+#ifdef SOCK_NONBLOCK
         sock = socket(AF_LOCAL, SOCK_STREAM | SOCK_NONBLOCK, 0);
+#else
+        sock = socket(AF_LOCAL, SOCK_STREAM, 0);
+        if(sock >= 0) {
+            int flags = fcntl(sock, F_GETFL, 0);
+            if(flags >= 0) fcntl(sock, F_SETFL, flags | O_NONBLOCK);
+        }
+#endif
         if(sock < 0) {
             return false;
         }

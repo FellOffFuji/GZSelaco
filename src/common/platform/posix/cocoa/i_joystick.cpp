@@ -31,9 +31,12 @@
  **
  */
 
+// [fuji] MacTypes.h defines a TimeScale typedef that collides with i_time.h
+#define TimeScale MacTypes_TimeScale
 #include <IOKit/IOCFPlugIn.h>
 #include <IOKit/IOMessage.h>
 #include <IOKit/hid/IOHIDLib.h>
+#undef TimeScale
 
 #include "d_eventbase.h"
 #include "i_system.h"

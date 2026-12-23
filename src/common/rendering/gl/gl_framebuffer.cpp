@@ -103,6 +103,15 @@ extern bool vid_hdr_active;
 #define gl_setNULLContext() static_cast<OpenGLFrameBuffer*>(screen)->setNULLContext()
 #endif
 
+// [fuji] Cocoa does not implement aux OpenGL contexts, so fall back to non-uploading background loading
+#if !defined(WIN32) && !defined(__POSIX_SDL_GL_SYSFB_H__)
+#define gl_createAUXContext() (-1)
+#define gl_setAUXContext(a) (false)
+#define gl_setMainContext() (true)
+#define gl_numAUXContexts() (0)
+#define gl_setNULLContext() ((void)0)
+#endif
+
 
 ADD_STAT(glloader)
 {
