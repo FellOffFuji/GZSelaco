@@ -598,10 +598,13 @@ void VkRenderStateMolten::Draw(int dt, int index, int count, bool apply)
 {
 	if (dt == DT_TriangleFan)
 	{
+		if (count < 3)
+			return;
+
 		IIndexBuffer *oldIndexBuffer = mIndexBuffer;
 		mIndexBuffer = fb->GetBufferManager()->FanToTrisIndexBuffer.get();
 
-		if (apply || mNeedApply)
+		if (apply || mNeedApply || mPipelineKey.DrawType != DT_Triangles)
 			Apply(DT_Triangles);
 		else
 			ApplyVertexBuffers();

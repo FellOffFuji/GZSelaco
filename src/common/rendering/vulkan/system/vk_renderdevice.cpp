@@ -630,7 +630,7 @@ void VulkanRenderDevice::UpdateBackgroundCache(bool flush) {
 		bgtHasFence = false;
 		vkWaitForFences(device->device, 1, &bgtFence->fence, VK_TRUE, std::numeric_limits<uint64_t>::max());
 		vkResetFences(device->device, 1, &bgtFence->fence);
-		bgtCmds.release();
+		bgtCmds.reset();
 		bgtSm4List.clear();
 	}
 
@@ -659,7 +659,8 @@ void VulkanRenderDevice::UpdateBackgroundCache(bool flush) {
 		std::unique_ptr<VulkanCommandBuffer> cmds = transferOwnership ? mCommands->CreateUnmanagedCommands() : nullptr;
 		if (cmds.get()) cmds->SetDebugName("MainThread::QueueMoveCMDS");
 
-		unsigned int sm4StartIndex = (unsigned int)bgtSm4List.size() - 1;
+		// [fuji] start at current size so newly appended release semaphores are waited on without unsigned underflow
+		unsigned int sm4StartIndex = (unsigned int)bgtSm4List.size();
 
 		int dequeueCount = 0;
 		size_t uploadSize = 0;
@@ -1015,10 +1016,17 @@ void VulkanRenderDevice::InitializeState()
 	mShaderManager.reset(new VkShaderManager(this));
 	mDescriptorSetManager->Init();
 #ifdef __APPLE__
-	mRenderState.reset(new VkRenderStateMolten(this));
+	const bool useMoltenRenderState = true;
 #else
-	mRenderState.reset(new VkRenderState(this));
+	// [fuji] detect MoltenVK or Apple GPUs at runtime to convert triangle fans to indexed triangles
+	const bool useMoltenRenderState =
+		device->PhysicalDevice.Properties.Driver.driverID == VK_DRIVER_ID_MOLTENVK ||
+		device->PhysicalDevice.Properties.Properties.vendorID == 0x106b;
 #endif
+	if (useMoltenRenderState)
+		mRenderState.reset(new VkRenderStateMolten(this));
+	else
+		mRenderState.reset(new VkRenderState(this));
 
 	// @Cockatrice - Init the background loader
 	bgTransferThreads.clear();
@@ -1155,7 +1163,7 @@ void VulkanRenderDevice::RenderLightmapSlice(int slice, std::function<void(IntRe
 		.AddImage(lightmap, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, false)
 		.Execute(mCommands->GetDrawCommands());
 
-	mRenderState->SetRenderTarget(&texman->LightmapSlices[slice], nullptr, lightmap->Image->width, lightmap->Image->height, VK_FORMAT_B8G8R8A8_UNORM, VK_SAMPLE_COUNT_1_BIT);
+	mRenderState->SetRenderTarget(&texman->LightmapSlices[slice], nullptr, lightmap->Image->width, lightmap->Image->height, texman->LightmapSliceFormat, VK_SAMPLE_COUNT_1_BIT);
 
 	IntRect bounds;
 	bounds.left = bounds.top = 0;

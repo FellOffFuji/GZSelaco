@@ -648,10 +648,10 @@ bool FShader::Load(const char * name, const char * vert_prog_lump, const char * 
 	}
 
 	int shadowmapindex = glGetUniformLocation(hShader, "ShadowMap");
-	if (shadowmapindex != -1) glUniform1i(shadowmapindex, 16);
+	if (shadowmapindex != -1) glUniform1i(shadowmapindex, gl.shadowmap_texunit);
 
 	int lightmapindex = glGetUniformLocation(hShader, "LightMap");
-	if (lightmapindex != -1) glUniform1i(lightmapindex, 17);
+	if (lightmapindex != -1) glUniform1i(lightmapindex, gl.lightmap_texunit);
 
 	glUseProgram(0);
 	return linked;

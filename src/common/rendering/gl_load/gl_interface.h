@@ -9,6 +9,9 @@ struct RenderContext
 	unsigned int uniformblockalignment;
 	float glslversion;
 	int max_texturesize;
+	int max_texunits;
+	int shadowmap_texunit;
+	int lightmap_texunit;
 	char * vendorstring;
 	char * modelstring;
 };

@@ -205,12 +205,19 @@ std::vector<VulkanPhysicalDevice> VulkanInstance::GetPhysicalDevices(VkInstance 
 				*next = &dev.Properties.LayeredDriver;
 				next = &dev.Properties.LayeredDriver.pNext;
 			}
+			// [fuji] query driver identity
+			if (apiVersion >= VK_API_VERSION_1_2 || checkForExtension(VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME))
+			{
+				*next = &dev.Properties.Driver;
+				next = &dev.Properties.Driver.pNext;
+			}
 
 			vkGetPhysicalDeviceProperties2(dev.Device, &deviceProperties2);
 			dev.Properties.Properties = deviceProperties2.properties;
 			dev.Properties.AccelerationStructure.pNext = nullptr;
 			dev.Properties.DescriptorIndexing.pNext = nullptr;
 			dev.Properties.LayeredDriver.pNext = nullptr;
+			dev.Properties.Driver.pNext = nullptr;
 
 			VkPhysicalDeviceFeatures2 deviceFeatures2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
 

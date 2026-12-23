@@ -980,6 +980,20 @@ void OpenGLFrameBuffer::InitializeState()
 	mBones = new BoneBuffer(screen->mPipelineNbr);
 	GLRenderer = new FGLRenderer(this);
 	GLRenderer->Initialize(GetWidth(), GetHeight());
+	// [fuji] bind a 1x1 fallback 2D array lightmap so macOS OpenGL does not warn about an unloadable sampler2DArray
+	{
+		GLint activeTex = 0;
+		glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTex);
+		glActiveTexture(GL_TEXTURE0 + gl.lightmap_texunit);
+		if (GLRenderer->mLightMapID == 0)
+			glGenTextures(1, (GLuint*)&GLRenderer->mLightMapID);
+		static const uint8_t defaultLightmap[4] = { 0, 0, 0, 255 };
+		glBindTexture(GL_TEXTURE_2D_ARRAY, GLRenderer->mLightMapID);
+		glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, 1, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, defaultLightmap);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glActiveTexture(activeTex);
+	}
 	static_cast<GLDataBuffer*>(mLights->GetBuffer())->BindBase();
 	static_cast<GLDataBuffer*>(mBones->GetBuffer())->BindBase();
 
@@ -1249,7 +1263,7 @@ void OpenGLFrameBuffer::InitLightmap(IVector2 LMTextureSize, int LMTextureCount,
 	{
 		GLint activeTex = 0;
 		glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTex);
-		glActiveTexture(GL_TEXTURE0 + 17);
+		glActiveTexture(GL_TEXTURE0 + gl.lightmap_texunit);
 
 		if (GLRenderer->mLightMapID == 0)
 			glGenTextures(1, (GLuint*)&GLRenderer->mLightMapID);
@@ -1340,7 +1354,7 @@ void OpenGLFrameBuffer::UpdateShadowMap()
 		const auto& viewport = screen->mScreenViewport;
 		glViewport(viewport.left, viewport.top, viewport.width, viewport.height);
 
-		GLRenderer->mBuffers->BindShadowMapTexture(16);
+		GLRenderer->mBuffers->BindShadowMapTexture(gl.shadowmap_texunit);
 		FGLDebug::PopGroup();
 		screen->mShadowMap.FinishUpdate();
 	}

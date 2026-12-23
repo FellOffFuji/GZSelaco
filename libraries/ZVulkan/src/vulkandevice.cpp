@@ -29,9 +29,16 @@ VulkanDevice::VulkanDevice(std::shared_ptr<VulkanInstance> instance, std::shared
 		PresentFamily = -2;
 	}
 
-	// Test to see if we can fit more upload queues
-	int rqt = (UploadFamily == GraphicsFamily ? 1 : 0) + (PresentFamily == UploadFamily ? 1 : 0);
-	UploadQueuesSupported = selectedDevice.Device->QueueFamilies[UploadFamily].queueCount - rqt;
+	// [fuji] UploadFamily is -1 on single-queue devices (such as MoltenVK under Wine/CrossOver), so avoid out-of-bounds indexing
+	if (UploadFamily >= 0 && UploadFamily < (int)selectedDevice.Device->QueueFamilies.size())
+	{
+		int rqt = (UploadFamily == GraphicsFamily ? 1 : 0) + (PresentFamily == UploadFamily ? 1 : 0);
+		UploadQueuesSupported = std::max(0, (int)selectedDevice.Device->QueueFamilies[UploadFamily].queueCount - rqt);
+	}
+	else
+	{
+		UploadQueuesSupported = 0;
+	}
 
 	try
 	{

@@ -153,6 +153,8 @@ void gl_LoadExtensions()
 	// first test for optional features
 	if (CheckExtension("GL_ARB_texture_compression")) gl.flags |= RFL_TEXTURE_COMPRESSION;
 	if (CheckExtension("GL_EXT_texture_compression_s3tc")) gl.flags |= RFL_TEXTURE_COMPRESSION_S3TC;
+	// [fuji] BC7 is core in GL 4.2+; macOS OpenGL 4.1 does not expose it
+	if (gl_version >= 4.2f || CheckExtension("GL_ARB_texture_compression_bptc")) gl.flags |= RFL_TEXTURE_COMPRESSION_BPTC;
 
 	if (gl_version < 4.f)
 	{
@@ -189,6 +191,10 @@ void gl_LoadExtensions()
 	gl.uniformblockalignment = v;
 
 	glGetIntegerv(GL_MAX_TEXTURE_SIZE, &gl.max_texturesize);
+	glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &gl.max_texunits);
+	// [fuji] keep ShadowMap and LightMap inside 0-15 on 16-unit drivers like macOS OpenGL 4.1
+	gl.shadowmap_texunit = gl.max_texunits >= 18 ? 16 : 14;
+	gl.lightmap_texunit = gl.max_texunits >= 18 ? 17 : 15;
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
 	bindless = CheckExtension("GL_ARB_bindless_texture");

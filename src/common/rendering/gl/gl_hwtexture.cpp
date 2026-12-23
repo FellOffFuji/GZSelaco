@@ -45,6 +45,9 @@
 #include "gl_renderstate.h"
 #include "gl_samplers.h"
 #include "gl_hwtexture.h"
+#include "gl_bc7decode.h"
+
+#include <vector>
 
 #include "image.h"
 #include "filesystem.h"
@@ -253,6 +256,26 @@ static inline uint32_t GetFormatBlockSize(int format) {
 	return format == GL_COMPRESSED_RGB_S3TC_DXT1_EXT || format == GL_COMPRESSED_SRGB_S3TC_DXT1_EXT ? 8 : 16;
 }
 
+static inline bool IsBptcFormat(int format)
+{
+	return format == GL_COMPRESSED_RGBA_BPTC_UNORM || format == GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM;
+}
+
+// [fuji] fall back to software BC7 decode when OpenGL lacks GL_ARB_texture_compression_bptc (macOS GL 4.1)
+static void UploadCompressedOrDecodedMip(int level, int format, int w, int h, size_t mipSize, const unsigned char* data)
+{
+	if (IsBptcFormat(format) && !(gl.flags & RFL_TEXTURE_COMPRESSION_BPTC))
+	{
+		std::vector<uint8_t> rgba(static_cast<size_t>(w) * static_cast<size_t>(h) * 4u);
+		DecodeBC7Image(data, w, h, rgba.data());
+		const GLint internalFormat = (format == GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM) ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+		glTexImage2D(GL_TEXTURE_2D, level, internalFormat, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+		return;
+	}
+
+	glCompressedTexImage2D(GL_TEXTURE_2D, level, format, w, h, 0, static_cast<GLsizei>(mipSize), data);
+}
+
 // Add a BC7 compressed texture and mipmaps
 unsigned int FHardwareTexture::BackgroundCreateCompressedTexture(GLsync* fence, unsigned char* buffer, uint32_t dataSize, uint32_t totalSize, int w, int h, int format, int texunit, int numMips, const char* name, bool forceNoMips, bool allowQualityReduction) {
 	int rh, rw;
@@ -284,6 +307,9 @@ unsigned int FHardwareTexture::BackgroundCreateCompressedTexture(GLsync* fence, 
 		return 0;	// We can't resize the texture, 
 	}
 
+	if (numMips == 0)
+		numMips = 1;
+
 	bool mipmap = numMips > 1 && !forceNoMips;
 
 	uint32_t mipWidth = w, mipHeight = h;
@@ -299,7 +325,7 @@ unsigned int FHardwareTexture::BackgroundCreateCompressedTexture(GLsync* fence, 
 			mipCnt++;
 			if (x == startMip) {
 				// Base texture
-				glCompressedTexImage2D(GL_TEXTURE_2D, 0, format, mipWidth, mipHeight, 0, mipSize, buffer + dataPos);
+				UploadCompressedOrDecodedMip(0, format, mipWidth, mipHeight, mipSize, buffer + dataPos);
 			}
 			else {
 				glInfo.mipmapped = true;
@@ -322,7 +348,8 @@ unsigned int FHardwareTexture::BackgroundCreateCompressedTexture(GLsync* fence, 
 	}
 
 	// Set the uploaded mipmap count so the sampler gets the correct data
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, mipCnt - 1);
+	if (mipCnt > 0)
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, mipCnt - 1);
 
 	if (texunit > 0) glActiveTexture(GL_TEXTURE0);
 
@@ -392,7 +419,7 @@ unsigned int FHardwareTexture::CreateCompressedTexture(unsigned char* buffer, ui
 				mipCnt++;
 				if (x == startMip) {
 					// Base texture
-					glCompressedTexImage2D(GL_TEXTURE_2D, 0, format, mipWidth, mipHeight, 0, mipSize, buffer + dataPos);
+					UploadCompressedOrDecodedMip(0, format, mipWidth, mipHeight, mipSize, buffer + dataPos);
 				}
 				else {
 					mipmapped = true;
@@ -415,7 +442,8 @@ unsigned int FHardwareTexture::CreateCompressedTexture(unsigned char* buffer, ui
 	}
 
 	// Set the uploaded mipmap count so the sampler gets the correct data
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, mipCnt - 1);
+	if (mipCnt > 0)
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, mipCnt - 1);
 
 	mipmapped = true; // Mark the texture as mipmapped regardless, so the generator is never asked to create mipmaps, which it cannot do on a compressed texture
 
@@ -529,7 +557,7 @@ bool FHardwareTexture::CreateCompressedMipmap(unsigned int texID, unsigned char*
 	if (rw < w || rh < h)
 		return false;	// We can't create a mipmap of this size, so just bail since we can't work with the pixel data to shrink it
 
-	glCompressedTexImage2D(GL_TEXTURE_2D, mipLevel, format, w, h, 0, size, buffer);
+	UploadCompressedOrDecodedMip(mipLevel, format, w, h, size, buffer);
 
 	//if (texunit > 0) glActiveTexture(GL_TEXTURE0);
 
